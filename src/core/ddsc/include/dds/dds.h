@@ -306,6 +306,23 @@ typedef enum dds_instance_state
 }
 dds_instance_state_t;
 
+/** @ingroup builtintopic */
+typedef struct dds_builtintopic_guid
+{
+  uint8_t v[16]; /**< 16-byte unique identifier */
+}
+dds_builtintopic_guid_t;
+
+/**
+ * @brief Structure of a GUID in any builtin topic sample.
+ * @ingroup builtintopic
+ * @ref dds_builtintopic_guid_t is a bit of a weird name for what everyone just calls a GUID,
+ * so let us try and switch to using the more logical one.
+ */
+
+/** @ingroup builtintopic */
+typedef struct dds_builtintopic_guid dds_guid_t;
+
 /** Contains information about the associated data value */
 typedef struct dds_sample_info
 {
@@ -325,38 +342,22 @@ typedef struct dds_sample_info
   dds_instance_handle_t instance_handle;
   /** handle to the publisher */
   dds_instance_handle_t publication_handle;
+  /** GUID of the publisher that wrote the sample */
+  dds_guid_t publication_guid;
   /** count of instance state change from NOT_ALIVE_DISPOSED to ALIVE */
   uint32_t disposed_generation_count;
   /** count of instance state change from NOT_ALIVE_NO_WRITERS to ALIVE */
   uint32_t no_writers_generation_count;
   /** indicates the number of samples of the same instance that follow the current one in the collection */
   uint32_t sample_rank;
-  /** difference in generations between the sample and most recent sample of the same instance that appears in the returned collection */
+  /** difference in generations between the sample and the most recent sample of the same instance that appears in the returned collection */
   uint32_t generation_rank;
-  /** difference in generations between the sample and most recent sample of the same instance when read/take was called */
+  /** difference in generations between the sample and the most recent sample of the same instance when read/take was called */
   uint32_t absolute_generation_rank;
 }
 dds_sample_info_t;
 
 /** @}*/ // end group subdata
-
-/**
- * @brief Structure of a GUID in any builtin topic sample.
- * @ingroup builtintopic
- */
-typedef struct dds_builtintopic_guid
-{
-  uint8_t v[16]; /**< 16-byte unique identifier */
-}
-dds_builtintopic_guid_t;
-
-/**
- * @brief Structure of a GUID in any builtin topic sample.
- * @ingroup builtintopic
- * @ref dds_builtintopic_guid_t is a bit of a weird name for what everyone just calls a GUID,
- * so let us try and switch to using the more logical one.
- */
-typedef struct dds_builtintopic_guid dds_guid_t;
 
 /**
  * @brief Sample structure of the Builtin topic DcpsParticipant.

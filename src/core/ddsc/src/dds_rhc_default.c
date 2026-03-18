@@ -28,6 +28,7 @@
 #include "dds/ddsc/dds_rhc.h"
 #include "dds__rhc_default.h"
 #include "dds/ddsi/ddsi_tkmap.h"
+#include "dds/ddsi/q_bswap.h"
 #include "dds/ddsrt/hopscotch.h"
 #include "dds/ddsrt/avl.h"
 #include "dds/ddsrt/circlist.h"
@@ -243,6 +244,7 @@ struct rhc_sample {
   struct ddsi_serdata *sample; /* serialised data (either just_key or real data) */
   struct rhc_sample *next;     /* next sample in time ordering, or oldest sample if most recent */
   uint64_t wr_iid;             /* unique id for writer of this sample (perhaps better in serdata) */
+  ddsi_guid_t wr_guid;        /* guid of writer of this sample */
   dds_querycond_mask_t conds;  /* matching query conditions */
   bool isread;                 /* READ or NOT_READ sample state */
   uint32_t disposed_gen;       /* snapshot of instance counter at time of insertion */
@@ -913,6 +915,7 @@ static bool add_sample (struct dds_rhc_default *rhc, struct rhc_instance *inst, 
 
   s->sample = ddsi_serdata_ref (sample); /* drops const (tho refcount does change) */
   s->wr_iid = wrinfo->iid;
+  s->wr_guid = wrinfo->guid;
   s->isread = false;
   s->disposed_gen = inst->disposed_gen;
   s->no_writers_gen = inst->no_writers_gen;
@@ -1915,11 +1918,16 @@ static uint32_t qmask_from_mask_n_cond (uint32_t mask, dds_readcond* cond)
 
 static void set_sample_info (dds_sample_info_t *si, const struct rhc_instance *inst, const struct rhc_sample *sample)
 {
+  ddsi_guid_t ntoh_guid;
   si->sample_state = sample->isread ? DDS_SST_READ : DDS_SST_NOT_READ;
   si->view_state = inst->isnew ? DDS_VST_NEW : DDS_VST_OLD;
   si->instance_state = inst->isdisposed ? DDS_IST_NOT_ALIVE_DISPOSED : (inst->wrcount == 0) ? DDS_IST_NOT_ALIVE_NO_WRITERS : DDS_IST_ALIVE;
   si->instance_handle = inst->iid;
   si->publication_handle = sample->wr_iid;
+  /* Convert GUID from network byte order to host byte order, then copy to publication_guid */
+  ntoh_guid = nn_ntoh_guid (sample->wr_guid);
+  memcpy (si->publication_guid.v, ntoh_guid.prefix.s, 12);
+  memcpy (si->publication_guid.v + 12, &ntoh_guid.entityid.u, 4);
   si->disposed_generation_count = sample->disposed_gen;
   si->no_writers_generation_count = sample->no_writers_gen;
   si->sample_rank = 0;     /* patch afterward: don't know last sample in returned set yet */
@@ -1931,11 +1939,16 @@ static void set_sample_info (dds_sample_info_t *si, const struct rhc_instance *i
 
 static void set_sample_info_invsample (dds_sample_info_t *si, const struct rhc_instance *inst)
 {
+  ddsi_guid_t ntoh_guid;
   si->sample_state = inst->inv_isread ? DDS_SST_READ : DDS_SST_NOT_READ;
   si->view_state = inst->isnew ? DDS_VST_NEW : DDS_VST_OLD;
   si->instance_state = inst->isdisposed ? DDS_IST_NOT_ALIVE_DISPOSED : (inst->wrcount == 0) ? DDS_IST_NOT_ALIVE_NO_WRITERS : DDS_IST_ALIVE;
   si->instance_handle = inst->iid;
   si->publication_handle = inst->wr_iid;
+  /* Convert GUID from network byte order to host byte order, then copy to publication_guid */
+  ntoh_guid = nn_ntoh_guid (inst->wr_guid);
+  memcpy (si->publication_guid.v, ntoh_guid.prefix.s, 12);
+  memcpy (si->publication_guid.v + 12, &ntoh_guid.entityid.u, 4);
   si->disposed_generation_count = inst->disposed_gen;
   si->no_writers_generation_count = inst->no_writers_gen;
   si->sample_rank = 0;     /* by construction always last in the set (but will get patched) */
